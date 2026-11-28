@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<meta name="theme-color" content="#14171f">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Roboto+Mono:wght@500;700&display=swap">
+<title>Liar’s Dice</title>
+<style>
+:root{--bg:#14171f;--card:#1e2330;--line:#2c3345;--tx:#eef0f5;--mut:#8b93a7;--ac:#f5b942;--ok:#4cc38a;--bad:#ef5b5b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px Inter,system-ui,sans-serif}
+[hidden]{display:none!important}
+.num,.d{font-family:'Roboto Mono',monospace}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.bar h1{font-size:18px;margin:0}
+.bar button{background:none;border:0;color:var(--mut);font-size:14px;min-height:38px;padding:0 6px}
+.screen{max-width:520px;margin:0 auto;padding:8px 16px calc(24px + env(safe-area-inset-bottom))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
+.btn{width:100%;min-height:46px;border:0;border-radius:12px;background:var(--ac);color:#1a1a1a;font-weight:600;font-size:16px;font-family:inherit;margin:6px 0}
+.btn.sec{background:var(--line);color:var(--tx)}.btn.bad{background:var(--bad);color:#fff}.btn:disabled{opacity:.35}
+input{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--tx);padding:0 12px;font-size:16px;margin:6px 0}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0}
+.mut{color:var(--mut);font-size:14px}.big{font-size:22px;font-weight:700}.ctr{text-align:center}
+#code{font-size:40px;letter-spacing:8px;font-weight:700;color:var(--ac)}
+#qr{display:flex;justify-content:center;margin:10px 0}#qr img,#qr canvas{border-radius:8px;border:8px solid #fff}
+.pls{display:flex;gap:8px;overflow-x:auto;padding:4px 0}
+.pl{flex:0 0 auto;width:96px;padding:8px 10px;border-radius:12px;background:var(--card);border:2px solid var(--line);font-size:13px}
+.pl b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl.turn{border-color:var(--ac)}.pl.out{opacity:.35}
+.dice{display:flex;gap:8px;justify-content:center;user-select:none;-webkit-user-select:none;touch-action:none;padding:16px 8px;border-radius:14px;background:var(--card);border:1px dashed var(--line)}
+.d{width:48px;height:48px;border-radius:10px;background:#f4f1ea;color:#1a1a1a;display:grid;place-items:center;font-weight:700;font-size:24px;font-style:normal}
+.d b{display:none}.d u{text-decoration:none;color:#aaa}.show .d b{display:block}.show .d u{display:none}
+.d.s{width:30px;height:30px;font-size:16px;border-radius:7px}.d.s b{display:block}.d.hit{background:var(--ac)}
+.seg{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:8px 0}
+.seg button{min-height:46px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--tx);font-size:18px}
+.seg button.on{border-color:var(--ac);background:#3a3220}
+.step{display:flex;align-items:center;justify-content:center;gap:18px}
+.step button{width:46px;height:46px;border-radius:50%;border:0;background:var(--line);color:var(--tx);font-size:22px}
+#ov{position:fixed;inset:0;z-index:10;background:rgba(10,12,18,.96);overflow:auto;padding:calc(20px + env(safe-area-inset-top)) 16px 24px}
+#ov>div{max-width:520px;margin:0 auto}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#000;border:1px solid var(--line);padding:10px 16px;border-radius:10px;z-index:20;font-size:14px}
+</style>
+</head>
+<body>
+
+<!-- ===== SCREENS ===== -->
+<div id="home" class="screen" hidden>
+  <div class="bar"><h1>🎲 Liar’s Dice</h1></div>
+  <div class="card">
+    <input id="name" placeholder="Your name" maxlength="14" autocomplete="off">
+    <button class="btn" id="create">Create game</button>
+  </div>
+  <div class="card">
+    <div class="mut">Got a code or link?</div>
+    <input id="jc" placeholder="ABCD" maxlength="4" autocapitalize="characters" autocomplete="off">
+    <button class="btn sec" id="join">Join game</button>
+  </div>
+</div>
+
+<div id="lobby" class="screen" hidden>
+  <div class="bar"><h1>Lobby</h1><button id="leaveL">Leave</button></div>
+  <div class="card ctr"><div class="mut">Room code</div><div id="code" class="num"></div><div id="qr"></div><div class="mut">Scan or enter the code to join</div></div>
+  <div class="card"><div class="mut" id="pcount"></div><div id="plist"></div></div>
+  <button class="btn" id="start">Start game</button>
+  <div class="mut ctr" id="wait"></div>
+</div>
+
+<div id="game" class="screen" hidden>
+  <div class="bar"><h1 id="round" class="num"></h1><button id="leaveG">Leave</button></div>
+  <div class="pls" id="pls"></div>
+  <div class="card ctr"><div class="mut" id="bidlbl"></div><div class="big num" id="bid"></div><div id="status" class="mut"></div></div>
+  <div class="mut ctr" id="holdhint">Hold to reveal your dice</div>
+  <div class="dice" id="mydice"></div>
+  <div id="ctl" class="card" hidden>
+    <div class="step"><button id="cm">−</button><span class="big num" id="cn"></span><button id="cp">+</button></div>
+    <div class="seg" id="faces"></div>
+    <button class="btn" id="raise">Raise</button>
+    <button class="btn bad" id="liar">Call Liar</button>
+  </div>
+</div>
+<div id="ov" hidden></div>
+<div id="toast" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {getAuth,signInAnonymously} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {getDatabase,ref,get,set,update,onValue} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+
+/* =====================================================================
+   SHARED: LOBBY + FIREBASE  (extract this section into shared.js later)
+   Contract with a game: GAME = {id,min,max,start(ids),render(room)}
+   - start(ids) returns a multi-path update object applied to the room
+   - render(room) draws the in-game screens whenever the room changes
+   ===================================================================== */
+const firebaseConfig = {
+  apiKey: "AIzaSyA4tUYWOvEMcKEus1HBSjr86ZKfOciYeNs",
+  authDomain: "liar-s-dice-76e24.firebaseapp.com",
+  databaseURL: "https://liar-s-dice-76e24-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "liar-s-dice-76e24",
+  storageBucket: "liar-s-dice-76e24.firebasestorage.app",
+  messagingSenderId: "190278517975",
+  appId: "1:190278517975:web:33b22bf9da990de45d5c92"
+};
+const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getDatabase(app);
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const rnd=n=>Math.floor(Math.random()*n);
+const S={uid:null,code:null,room:null,unsub:null};
+const R=p=>ref(db,'rooms/'+S.code+(p?'/'+p:''));
+const show=id=>document.querySelectorAll('.screen').forEach(e=>e.hidden=e.id!==id);
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2600)}
+const nameVal=()=>{const n=$('#name').value.trim();if(!n){toast('Enter your name first');return null}localStorage.setItem('name',n);return n};
+
+async function createRoom(name){
+  for(let i=0;i<5;i++){
+    const code=Array.from({length:4},()=>'ABCDEFGHJKLMNPRSTUVWXYZ'[rnd(23)]).join('');
+    if((await get(ref(db,'rooms/'+code))).exists())continue;
+    await set(ref(db,'rooms/'+code),{host:S.uid,status:'lobby',kind:GAME.id,players:{[S.uid]:{name,t:Date.now()}}});
+    return enter(code);
+  }
+  toast('Could not create a room, try again');
+}
+async function joinRoom(code,name,quiet){
+  code=code.toUpperCase().trim();
+  const s=await get(ref(db,'rooms/'+code));
+  if(!s.exists()){if(quiet)localStorage.removeItem('room');else toast('Room not found');return show('home')}
+  const r=s.val(),ps=r.players||{};
+  if(!ps[S.uid]){
+    if(r.status!=='lobby')return toast('That game has already started');
+    if(Object.keys(ps).length>=GAME.max)return toast('Room is full');
+    await set(ref(db,'rooms/'+code+'/players/'+S.uid),{name,t:Date.now()});
+  }
+  enter(code);
+}
+function enter(code){
+  S.code=code;localStorage.setItem('room',code);S.unsub?.();
+  S.unsub=onValue(R(),s=>{
+    S.room=s.val();
+    if(!S.room||!S.room.players?.[S.uid]){leave();return}
+    S.room.status==='lobby'?renderLobby(S.room):GAME.render(S.room);
+  });
+}
+function leave(){S.unsub?.();S.code=null;S.room=null;localStorage.removeItem('room');$('#ov').hidden=true;show('home')}
+function renderLobby(r){
+  $('#ov').hidden=true;show('lobby');
+  const ids=Object.keys(r.players),isHost=r.host===S.uid;
+  $('#code').textContent=S.code;
+  if($('#qr').dataset.c!==S.code){
+    $('#qr').dataset.c=S.code;$('#qr').innerHTML='';
+    try{new QRCode($('#qr'),{text:location.origin+location.pathname+'#'+S.code,width:150,height:150})}catch(e){}
+  }
+  $('#pcount').textContent=`Players (${ids.length}/${GAME.max})`;
+  $('#plist').innerHTML=ids.map(i=>`<div class="row"><span>${esc(r.players[i].name)}${i===r.host?' 👑':''}${i===S.uid?' (you)':''}</span></div>`).join('');
+  $('#start').hidden=!isHost;$('#start').disabled=ids.length<GAME.min;
+  $('#wait').textContent=isHost?(ids.length<GAME.min?`Need at least ${GAME.min} players`:''):'Waiting for the host to start…';
+}
+$('#name').value=localStorage.getItem('name')||'';
+$('#create').onclick=()=>{const n=nameVal();if(n)createRoom(n)};
+$('#join').onclick=()=>{const n=nameVal();if(n&&$('#jc').value.trim().length===4)joinRoom($('#jc').value,n);else if(n)toast('Enter the 4-letter code')};
+$('#start').onclick=()=>{const ids=Object.keys(S.room.players);update(R(),{...GAME.start(ids)})};
+$('#leaveL').onclick=async()=>{if(S.room.host!==S.uid||Object.keys(S.room.players).length>1)await set(R('players/'+S.uid),null);else await set(R(),null);leave()};
+$('#leaveG').onclick=()=>{if(confirm('Leave the game? You can rejoin with the room code.'))leave()};
+
+/* =====================================================================
+   GAME: LIAR’S DICE
+   ===================================================================== */
+const roll=n=>Array.from({length:n},()=>1+rnd(6));
+const alive=r=>r.order.filter(i=>(r.players[i].dice||0)>0);
+const total=r=>alive(r).reduce((s,i)=>s+r.players[i].dice,0);
+function nextAlive(r,from){const o=r.order,k=o.indexOf(from);for(let n=1;n<=o.length;n++){const i=o[(k+n)%o.length];if(r.players[i].dice>0)return i}}
+function roundSetup(order,counts,first,round){
+  const dice={};order.forEach(i=>{if(counts[i]>0)dice[i]=roll(counts[i])});
+  return {dice,g:{phase:'bid',turn:first,bid:null,round}};
+}
+const pick={k:'',c:1,f:2};
+
+const GAME={id:'liars-dice',min:2,max:8,
+  start(ids){
+    const u={status:'playing',order:ids,winner:null};
+    ids.forEach(i=>u['players/'+i+'/dice']=5);
+    return Object.assign(u,roundSetup(ids,Object.fromEntries(ids.map(i=>[i,5])),ids[rnd(ids.length)],1));
+  },
+  render(r){
+    show('game');
+    const g=r.g,me=S.uid,nm=i=>esc(r.players[i].name),out=!(r.players[me].dice>0),myTurn=g.turn===me&&g.phase==='bid'&&!out,tot=total(r),b=g.bid;
+    $('#round').textContent='Round '+g.round;
+    $('#pls').innerHTML=r.order.map(i=>`<div class="pl ${i===g.turn&&g.phase==='bid'?'turn':''} ${r.players[i].dice?'':'out'}"><b>${nm(i)}</b><span class="num">🎲 ${r.players[i].dice||0}</span></div>`).join('');
+    $('#bidlbl').textContent=b?nm(b.by)+' bid':'No bid yet';
+    $('#bid').textContent=b?`${b.count} × ${b.face}s`:'—';
+    $('#status').textContent=out?'You’re out. Watching the rest.':myTurn?'Your turn':'Waiting for '+nm(g.turn);
+    const mine=r.dice?.[me];
+    $('#mydice').innerHTML=mine?mine.map(v=>`<i class="d"><b>${v}</b><u>?</u></i>`).join(''):'<span class="mut">No dice</span>';
+    $('#holdhint').hidden=$('#mydice').hidden=!mine;
+    // bid controls
+    $('#ctl').hidden=!myTurn;
+    if(myTurn){
+      const k=g.round+g.turn+(b?b.count+'-'+b.face:'');
+      if(pick.k!==k){pick.k=k;pick.c=b?(b.face<6?b.count:b.count+1):1;pick.f=b?(b.face<6?b.face+1:1):2}
+      pick.c=Math.max(1,Math.min(tot,pick.c));
+      const ok=(c,f)=>c<=tot&&(!b||c>b.count||(c===b.count&&f>b.face));
+      $('#cn').textContent=pick.c;
+      $('#faces').innerHTML=[1,2,3,4,5,6].map(f=>`<button data-f="${f}" class="num ${f===pick.f?'on':''}">${f}</button>`).join('');
+      $('#raise').disabled=!ok(pick.c,pick.f);
+      $('#raise').textContent=`Raise to ${pick.c} × ${pick.f}s`;
+      $('#liar').disabled=!b;
+    }
+    // reveal overlay
+    const ov=$('#ov');
+    if(g.phase==='reveal'){
+      const v=g.reveal,isHost=r.host===me;
+      ov.hidden=false;
+      ov.innerHTML=`<div>
+        <div class="card ctr"><div class="mut">${nm(v.caller)} called Liar on ${nm(v.by)}’s bid</div><div class="big num">${v.count} × ${v.face}s</div></div>
+        <div class="card">${(r.order.filter(i=>r.dice?.[i]).map(i=>`<div class="row"><span>${nm(i)}</span><span style="display:flex;gap:4px">${r.dice[i].map(x=>`<i class="d s ${x===v.face?'hit':''}">${x}</i>`).join('')}</span></div>`)).join('')}</div>
+        <div class="card ctr"><div class="big num">${v.total} found</div><div>Bid was ${v.total>=v.count?'<b style="color:var(--ok)">good</b>':'<b style="color:var(--bad)">a bluff</b>'}. ${nm(v.loser)} loses a die.</div></div>
+        ${r.winner?`<div class="card ctr big">🏆 ${nm(r.winner)} wins!</div>${isHost?'<button class="btn" data-a="again">Back to lobby</button>':'<div class="mut ctr">Waiting for the host…</div>'}<button class="btn sec" data-a="exit">Leave</button>`
+        :isHost?'<button class="btn" data-a="next">Next round</button>':'<div class="mut ctr">Waiting for the host to start the next round…</div>'}
+      </div>`;
+    }else ov.hidden=true;
+  }
+};
+
+function raise(){const r=S.room;update(R('g'),{bid:{count:pick.c,face:pick.f,by:S.uid},turn:nextAlive(r,S.uid)})}
+function callLiar(){
+  const r=S.room,b=r.g.bid;
+  const found=Object.values(r.dice).flat().filter(d=>d===b.face).length;
+  const loser=found>=b.count?S.uid:b.by,left=r.players[loser].dice-1;
+  const u={'g/phase':'reveal','g/reveal':{caller:S.uid,by:b.by,count:b.count,face:b.face,total:found,loser},['players/'+loser+'/dice']:left};
+  const rest=r.order.filter(i=>(i===loser?left:r.players[i].dice||0)>0);
+  if(rest.length===1)u.winner=rest[0];
+  update(R(),u);
+}
+function nextRound(){
+  const r=S.room,lo=r.g.reveal.loser,counts=Object.fromEntries(r.order.map(i=>[i,r.players[i].dice||0]));
+  update(R(),roundSetup(r.order,counts,counts[lo]>0?lo:nextAlive(r,lo),r.g.round+1));
+}
+function backToLobby(){
+  const u={status:'lobby',g:null,dice:null,winner:null,order:null};
+  S.room.order.forEach(i=>u['players/'+i+'/dice']=null);update(R(),u);
+}
+$('#cm').onclick=()=>{pick.c--;GAME.render(S.room)};
+$('#cp').onclick=()=>{pick.c++;GAME.render(S.room)};
+$('#faces').onclick=e=>{const f=+e.target.dataset.f;if(f){pick.f=f;GAME.render(S.room)}};
+$('#raise').onclick=raise;$('#liar').onclick=callLiar;
+$('#ov').onclick=e=>{const a=e.target.dataset.a;if(a==='next')nextRound();if(a==='again')backToLobby();if(a==='exit')leave()};
+// hold-to-reveal (class lives on the container so re-renders don't reset it)
+const md=$('#mydice'),on=()=>md.classList.add('show'),off=()=>md.classList.remove('show');
+md.addEventListener('pointerdown',on);['pointerup','pointercancel','pointerleave'].forEach(t=>md.addEventListener(t,off));
+md.addEventListener('contextmenu',e=>e.preventDefault());
+
+/* ===== BOOT ===== */
+signInAnonymously(auth).then(()=>{
+  S.uid=auth.currentUser.uid;
+  const h=location.hash.slice(1).toUpperCase().slice(0,4),saved=localStorage.getItem('room'),n=localStorage.getItem('name');
+  if(h)$('#jc').value=h;
+  if(saved&&n&&(!h||h===saved))joinRoom(saved,n,true);else show('home');
+}).catch(e=>{show('home');toast('Sign-in failed: '+e.message)});
+</script>
+</body>
+</html>
