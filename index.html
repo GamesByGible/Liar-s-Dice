@@ -25,6 +25,7 @@ body{margin:0;background:var(--bg);color:var(--tx);font:16px Inter,system-ui,san
 .btn{width:100%;min-height:46px;border:0;border-radius:12px;background:var(--ac);color:#1a1a1a;font-weight:600;font-size:16px;font-family:inherit;margin:6px 0}
 .btn.sec{background:var(--line);color:var(--tx)}.btn.bad{background:var(--bad);color:#fff}.btn:disabled{opacity:.35}
 input{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--tx);padding:0 12px;font-size:16px;margin:6px 0}
+label{display:block;font-weight:600}
 .row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0}
 .mut{color:var(--mut);font-size:14px}.big{font-size:22px;font-weight:700}.ctr{text-align:center}
 #code{font-size:40px;letter-spacing:8px;font-weight:700;color:var(--ac)}
@@ -53,13 +54,18 @@ input{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--line)
 <div id="home" class="screen" hidden>
   <div class="bar"><h1>🎲 Liar’s Dice</h1></div>
   <div class="card">
-    <input id="name" placeholder="Your name" maxlength="14" autocomplete="off">
-    <button class="btn" id="create">Create game</button>
+    <label for="name">Enter your name:</label>
+    <input id="name" maxlength="14" autocomplete="off">
   </div>
-  <div class="card">
-    <div class="mut">Got a code or link?</div>
-    <input id="jc" placeholder="ABCD" maxlength="4" autocapitalize="characters" autocomplete="off">
-    <button class="btn sec" id="join">Join game</button>
+  <div id="choose">
+    <button class="btn" id="create">Host game</button>
+    <button class="btn sec" id="showjoin">Join game</button>
+  </div>
+  <div id="joinbox" class="card" hidden>
+    <div id="jtitle" class="big"></div>
+    <input id="jc" placeholder="Room code (e.g. ABCD)" maxlength="4" autocapitalize="characters" autocomplete="off">
+    <button class="btn" id="join">Join game</button>
+    <button class="btn sec" id="jback">Back</button>
   </div>
 </div>
 
@@ -147,7 +153,7 @@ function enter(code){
     S.room.status==='lobby'?renderLobby(S.room):GAME.render(S.room);
   });
 }
-function leave(){S.unsub?.();S.code=null;S.room=null;localStorage.removeItem('room');$('#ov').hidden=true;show('home')}
+function leave(){S.unsub?.();S.code=null;S.room=null;localStorage.removeItem('room');$('#ov').hidden=true;history.replaceState(null,'',location.pathname);$('#jc').value='';homeMode('choose');show('home')}
 function renderLobby(r){
   $('#ov').hidden=true;show('lobby');
   const ids=Object.keys(r.players),isHost=r.host===S.uid;
@@ -164,6 +170,14 @@ function renderLobby(r){
 $('#name').value=localStorage.getItem('name')||'';
 $('#create').onclick=()=>{const n=nameVal();if(n)createRoom(n)};
 $('#join').onclick=()=>{const n=nameVal();if(n&&$('#jc').value.trim().length===4)joinRoom($('#jc').value,n);else if(n)toast('Enter the 4-letter code')};
+// home modes: 'choose' (Host/Join buttons), 'join' (code box), 'link' (opened from QR/link, code already known)
+function homeMode(m,code){
+  $('#choose').hidden=m!=='choose';$('#joinbox').hidden=m==='choose';$('#jc').hidden=m==='link';
+  $('#jtitle').textContent=m==='link'?'Joining room '+code:'Enter the room code:';
+  $('#jback').textContent=m==='link'?'Host a game instead':'Back';
+}
+$('#showjoin').onclick=()=>homeMode('join');
+$('#jback').onclick=()=>{history.replaceState(null,'',location.pathname);$('#jc').value='';homeMode('choose')};
 $('#start').onclick=()=>{const ids=Object.keys(S.room.players);update(R(),{...GAME.start(ids)})};
 $('#leaveL').onclick=async()=>{if(S.room.host!==S.uid||Object.keys(S.room.players).length>1)await set(R('players/'+S.uid),null);else await set(R(),null);leave()};
 $('#leaveG').onclick=()=>{if(confirm('Leave the game? You can rejoin with the room code.'))leave()};
@@ -259,7 +273,7 @@ md.addEventListener('contextmenu',e=>e.preventDefault());
 signInAnonymously(auth).then(()=>{
   S.uid=auth.currentUser.uid;
   const h=location.hash.slice(1).toUpperCase().slice(0,4),saved=localStorage.getItem('room'),n=localStorage.getItem('name');
-  if(h)$('#jc').value=h;
+  if(h.length===4){$('#jc').value=h;homeMode('link',h)}else homeMode('choose');
   if(saved&&n&&(!h||h===saved))joinRoom(saved,n,true);else show('home');
 }).catch(e=>{show('home');toast('Sign-in failed: '+e.message)});
 </script>
